@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { User, Save, Loader2, LogOut } from 'lucide-react';
+import { Save, Loader2, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import StorePageShell from '../components/shared/StorePageShell';
 import PageHeader from '../components/shared/PageHeader';
