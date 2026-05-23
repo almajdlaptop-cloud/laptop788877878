@@ -7,7 +7,7 @@ import { Link } from 'wouter';
 import AdminLayout from './AdminLayout';
 import { useLocale } from '../../context/LocaleContext';
 import api from '../../lib/api';
-import { SITE_SETTINGS_QUERY_KEY } from '../../context/SiteSettingsContext';
+import { SITE_SETTINGS_QUERY_KEY, WALLET_QUERY_KEY, parseSettingBool, isWalletEnabled } from '../../lib/siteSettings';
 
 function normalizeSettings(raw: Record<string, string | null | undefined>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -16,6 +16,7 @@ function normalizeSettings(raw: Record<string, string | null | undefined>): Reco
   }
   if (out.logo && !out.siteLogo) out.siteLogo = out.logo;
   if (out.siteLogo && !out.logo) out.logo = out.siteLogo;
+  out.walletEnabled = isWalletEnabled(out) ? 'true' : 'false';
   return out;
 }
 
@@ -38,18 +39,20 @@ export default function AdminSettings() {
   const saveMutation = useMutation({
     mutationFn: (payload: Record<string, string>) =>
       api.put<{ success: boolean; settings: Record<string, string> }>('/admin/settings', payload),
-    onSuccess: (res, payload) => {
+    onSuccess: async (res, payload) => {
       const saved = normalizeSettings(res.settings ?? payload);
       setSettings(saved);
       qc.setQueryData(['admin-settings'], { settings: saved });
-      qc.invalidateQueries({ queryKey: SITE_SETTINGS_QUERY_KEY });
+      qc.setQueryData(SITE_SETTINGS_QUERY_KEY, { settings: saved });
+      await qc.invalidateQueries({ queryKey: SITE_SETTINGS_QUERY_KEY });
+      await qc.invalidateQueries({ queryKey: WALLET_QUERY_KEY });
       toast.success(locale === 'ar' ? 'تم حفظ الإعدادات بنجاح' : 'Settings saved successfully');
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   const update = (key: string, value: string) => setSettings(p => ({ ...p, [key]: value }));
-  const toggle = (key: string) => update(key, settings[key] === 'true' ? 'false' : 'true');
+  const toggle = (key: string) => update(key, parseSettingBool(settings[key]) ? 'false' : 'true');
 
   const handleLogoUpload = async (file: File) => {
     setUploadingLogo(true);
@@ -96,8 +99,8 @@ export default function AdminSettings() {
         <p className="text-sm font-medium">{label}</p>
         {desc && <p className="text-xs text-muted-foreground">{desc}</p>}
       </div>
-      <button onClick={() => toggle(k)} className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${settings[k] === 'true' ? 'bg-primary' : 'bg-muted'}`}>
-        <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${settings[k] === 'true' ? (locale === 'ar' ? 'right-0.5' : 'left-[calc(100%-22px)]') : (locale === 'ar' ? 'right-[calc(100%-22px)]' : 'left-0.5')}`} />
+      <button onClick={() => toggle(k)} className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${parseSettingBool(settings[k]) ? 'bg-primary' : 'bg-muted'}`}>
+        <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${parseSettingBool(settings[k]) ? (locale === 'ar' ? 'right-0.5' : 'left-[calc(100%-22px)]') : (locale === 'ar' ? 'right-[calc(100%-22px)]' : 'left-0.5')}`} />
       </button>
     </div>
   );

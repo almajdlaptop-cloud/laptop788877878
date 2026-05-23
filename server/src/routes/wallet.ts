@@ -1,21 +1,46 @@
 import { Router } from "express";
 import { db, eq, desc, and, asc, wallets, walletTransactions, walletTopupRequests, paymentMethods, siteSettings } from "../db";
 import { authMiddleware } from "../lib/auth";
+import { walletEnabledFromMap, parseSettingBool } from "../lib/siteSettings";
 
 const router = Router();
+
+async function fetchWalletEnabled(): Promise<boolean> {
+  const rows = await db.select().from(siteSettings).where(eq(siteSettings.key, "walletEnabled")).limit(1);
+  if (rows[0]) return parseSettingBool(rows[0].value);
+  const all = await db.select().from(siteSettings);
+  const map: Record<string, string> = {};
+  for (const row of all) map[row.key] = row.value ?? "";
+  return walletEnabledFromMap(map);
+}
 
 router.get("/wallet", authMiddleware, async (req, res) => {
   try {
     const userId = (req as any).user.id;
-    const [wallet, transactions, topupRequests, setting] = await Promise.all([
+
+    const [walletRows, walletEnabled] = await Promise.all([
       db.select().from(wallets).where(eq(wallets.userId, userId)).limit(1),
-      db.select().from(walletTransactions).leftJoin(wallets, eq(walletTransactions.walletId, wallets.id))
-        .where(eq(wallets.userId, userId)).orderBy(desc(walletTransactions.createdAt)).limit(20),
-      db.select().from(walletTopupRequests).leftJoin(paymentMethods, eq(walletTopupRequests.paymentMethodId, paymentMethods.id))
-        .where(eq(walletTopupRequests.userId, userId)).orderBy(desc(walletTopupRequests.createdAt)).limit(10),
-      db.select().from(siteSettings).where(eq(siteSettings.key, "walletEnabled")).limit(1),
+      fetchWalletEnabled(),
     ]);
-    res.json({ wallet: wallet[0] || null, transactions, topupRequests, walletEnabled: setting[0]?.value === "true" });
+
+    const wallet = walletRows[0] ?? null;
+    const walletId = wallet?.id;
+
+    const [transactions, topupRequests] = await Promise.all([
+      walletId
+        ? db.select().from(walletTransactions)
+            .where(eq(walletTransactions.walletId, walletId))
+            .orderBy(desc(walletTransactions.createdAt))
+            .limit(20)
+        : Promise.resolve([]),
+      db.select().from(walletTopupRequests)
+        .leftJoin(paymentMethods, eq(walletTopupRequests.paymentMethodId, paymentMethods.id))
+        .where(eq(walletTopupRequests.userId, userId))
+        .orderBy(desc(walletTopupRequests.createdAt))
+        .limit(10),
+    ]);
+
+    res.json({ wallet, transactions, topupRequests, walletEnabled });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Server error" });
@@ -28,8 +53,8 @@ router.post("/wallet/topup", authMiddleware, async (req, res) => {
     const lang = req.body.lang || "ar";
     const { paymentMethodId, amount, transactionRef, proofUrl } = req.body;
 
-    const walletSetting = await db.select().from(siteSettings).where(eq(siteSettings.key, "walletEnabled")).limit(1);
-    if (walletSetting[0]?.value !== "true") {
+    const enabled = await fetchWalletEnabled();
+    if (!enabled) {
       res.status(400).json({ error: lang === "ar" ? "المحفظة غير مفعّلة حالياً" : "Wallet is not enabled" });
       return;
     }

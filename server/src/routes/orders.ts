@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, eq, and, desc, sql, orders, orderItems, products, coupons, couponUsages, wallets, walletTransactions, siteSettings, users, notifications } from "../db";
 import { authMiddleware, adminOnly } from "../lib/auth";
 import { normalizeCheckoutPaymentMode } from "../lib/checkoutPayment";
+import { parseSettingBool } from "../lib/siteSettings";
 
 const router = Router();
 
@@ -115,7 +116,7 @@ router.post("/orders", authMiddleware, async (req, res) => {
       db.select().from(siteSettings).where(eq(siteSettings.key, "walletEnabled")).limit(1),
       db.select().from(siteSettings).where(eq(siteSettings.key, "checkoutPaymentMode")).limit(1),
     ]);
-    const walletEnabled = walletSettingRow[0]?.value === "true";
+    const walletEnabled = parseSettingBool(walletSettingRow[0]?.value);
     const checkoutMode = normalizeCheckoutPaymentMode(paymentModeRow[0]?.value);
 
     let paidFromWallet = false;

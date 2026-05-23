@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { db, eq, desc, count, sql, users, products, orders, walletTopupRequests, orderItems, banners, siteSettings, paymentMethods, wallets, walletTransactions, notifications } from "../db";
+import { buildSettingsMap, parseSettingBool, normalizeWalletEnabledValue } from "../lib/siteSettings";
 import { authMiddleware, adminOnly } from "../lib/auth";
 
 const router = Router();
@@ -203,16 +204,6 @@ router.delete("/admin/products/:id", ...adminAuth, async (req, res) => {
   }
 });
 
-function buildSettingsMap(rows: { key: string; value: string | null }[]) {
-  const map: Record<string, string> = {};
-  for (const row of rows) {
-    map[row.key] = row.value ?? "";
-  }
-  if (map.logo && !map.siteLogo) map.siteLogo = map.logo;
-  if (map.siteLogo && !map.logo) map.logo = map.siteLogo;
-  return map;
-}
-
 router.get("/admin/settings", ...adminAuth, async (req, res) => {
   try {
     const settings = await db.select().from(siteSettings);
@@ -314,7 +305,10 @@ router.put("/admin/settings", ...adminAuth, async (req, res) => {
     const body = req.body as Record<string, unknown>;
     for (const [key, value] of Object.entries(body)) {
       if (value === undefined || typeof value === "object") continue;
-      const stored = value === null ? "" : String(value);
+      let stored = value === null ? "" : String(value);
+      if (key === "walletEnabled" || key === "otpEnabled" || key === "maintenanceMode") {
+        stored = normalizeWalletEnabledValue(parseSettingBool(value));
+      }
       const existing = await db.select().from(siteSettings).where(eq(siteSettings.key, key)).limit(1);
       if (existing[0]) {
         await db.update(siteSettings).set({ value: stored, updatedAt: new Date() }).where(eq(siteSettings.key, key));

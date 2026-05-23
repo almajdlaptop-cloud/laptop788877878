@@ -12,18 +12,19 @@ import { useSiteSettings } from '../context/SiteSettingsContext';
 import { useCartStore } from '../lib/store';
 import { formatPrice } from '../lib/utils';
 import { normalizeCheckoutPaymentMode } from '../lib/checkoutPayment';
+import { WALLET_QUERY_KEY } from '../lib/siteSettings';
 import api from '../lib/api';
 
 export default function CheckoutPage() {
   const { locale, isRTL } = useLocale();
   const { isAuthenticated } = useAuth();
-  const { settings } = useSiteSettings();
+  const { settings, walletEnabled: siteWalletEnabled, checkoutPaymentMode: siteCheckoutMode } = useSiteSettings();
   const [, navigate] = useLocation();
   const { items, total, clearCart } = useCartStore();
 
-  const checkoutMode = normalizeCheckoutPaymentMode(settings.checkoutPaymentMode);
+  const checkoutMode = siteCheckoutMode ?? normalizeCheckoutPaymentMode(settings.checkoutPaymentMode);
   const codAllowed = checkoutMode === 'cod' || checkoutMode === 'both';
-  const walletAllowed = (checkoutMode === 'wallet' || checkoutMode === 'both') && settings.walletEnabled === 'true';
+  const walletAllowed = (checkoutMode === 'wallet' || checkoutMode === 'both') && siteWalletEnabled;
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -35,10 +36,10 @@ export default function CheckoutPage() {
   const [orderId, setOrderId] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const { data: walletData } = useQuery<{ wallet: { balance: number } | null; walletEnabled: boolean }>({
-    queryKey: ['wallet'],
+  const { data: walletData } = useQuery<{ wallet: { balance: number } | null }>({
+    queryKey: WALLET_QUERY_KEY,
     queryFn: () => api.get('/wallet'),
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && siteWalletEnabled,
   });
 
   useEffect(() => {
@@ -48,7 +49,7 @@ export default function CheckoutPage() {
 
   const cartTotal = total();
   const walletBalance = walletData?.wallet?.balance ?? 0;
-  const walletEnabled = (walletData?.walletEnabled ?? false) && walletAllowed;
+  const walletPayAvailable = siteWalletEnabled && walletAllowed;
 
   const mutation = useMutation({
     mutationFn: () => api.post<{ order: { id: string } }>('/orders', {
@@ -153,20 +154,20 @@ export default function CheckoutPage() {
 
         <div className="grid lg:grid-cols-3 gap-8">
           <form onSubmit={handleSubmit} className="lg:col-span-2 space-y-6">
-            <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+            <div className="card-premium p-6 space-y-4">
               <h2 className="font-bold text-foreground text-lg">{locale === 'ar' ? 'بيانات التوصيل' : 'Delivery Information'}</h2>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium">{locale === 'ar' ? 'الاسم الثلاثي *' : 'Full Name *'}</label>
                   <input value={fullName} onChange={e => setFullName(e.target.value)} required
                     placeholder={locale === 'ar' ? 'الاسم الأول والثاني والثالث' : 'First, middle and last name'}
-                    className="w-full px-4 py-3 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                    className="input-premium" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium">{locale === 'ar' ? 'رقم واتساب *' : 'WhatsApp Number *'}</label>
                   <input value={phone} onChange={e => setPhone(e.target.value)} required
                     placeholder="+963..."
-                    className="w-full px-4 py-3 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                    className="input-premium" />
                 </div>
               </div>
               <div className="space-y-1.5">
@@ -225,7 +226,7 @@ export default function CheckoutPage() {
                 </button>
                 )}
 
-                {walletEnabled && (
+                {walletPayAvailable && (
                   <button type="button" onClick={() => setUseWallet(true)}
                     className={`w-full flex items-center gap-4 p-4 border-2 rounded-2xl transition-all ${useWallet ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${useWallet ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
@@ -264,7 +265,7 @@ export default function CheckoutPage() {
           </form>
 
           <div className="space-y-4">
-            <div className="bg-card border border-border rounded-2xl p-5 sticky top-20">
+            <div className="card-premium p-5 lg:sticky lg:top-24">
               <h2 className="font-bold text-foreground mb-4">{locale === 'ar' ? 'ملخص الطلب' : 'Order Summary'}</h2>
               <div className="space-y-3 mb-4">
                 {items.map(item => (

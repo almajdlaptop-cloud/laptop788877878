@@ -7,11 +7,12 @@ import {
 } from 'lucide-react';
 import { Link } from 'wouter';
 import toast from 'react-hot-toast';
-import Navbar from '../components/layout/Navbar';
-import Footer from '../components/layout/Footer';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
+import StorePageShell from '../components/shared/StorePageShell';
 import { formatPrice, formatDate, cn } from '../lib/utils';
+import { WALLET_QUERY_KEY } from '../lib/siteSettings';
 import api from '../lib/api';
 
 type PaymentMethod = {
@@ -26,6 +27,7 @@ type PaymentMethod = {
 export default function WalletPage() {
   const { locale } = useLocale();
   const { isAuthenticated } = useAuth();
+  const { walletEnabled: walletEnabledFromSettings, isLoading: settingsLoading } = useSiteSettings();
   const qc = useQueryClient();
   const [selectedMethodId, setSelectedMethodId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -34,16 +36,20 @@ export default function WalletPage() {
   const [uploading, setUploading] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['wallet'],
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: WALLET_QUERY_KEY,
     queryFn: () => api.get<any>('/wallet'),
     enabled: isAuthenticated,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
+
+  const walletEnabled = walletEnabledFromSettings;
 
   const { data: methodsData } = useQuery({
     queryKey: ['payment-methods'],
     queryFn: () => api.get<{ paymentMethods: PaymentMethod[] }>('/payment-methods'),
-    enabled: isAuthenticated && (data?.walletEnabled ?? false),
+    enabled: isAuthenticated && walletEnabled,
   });
 
   const topupMutation = useMutation({
@@ -61,7 +67,7 @@ export default function WalletPage() {
       setProofUrl('');
       setShowConfirm(false);
       setSelectedMethodId(null);
-      qc.invalidateQueries({ queryKey: ['wallet'] });
+      qc.invalidateQueries({ queryKey: WALLET_QUERY_KEY });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -95,24 +101,19 @@ export default function WalletPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen">
-        <Navbar />
-        <main className="container mx-auto px-4 py-20 flex flex-col items-center justify-center min-h-[60vh] space-y-4 animate-fade-in">
-          <Wallet className="w-16 h-16 text-muted-foreground/30" />
-          <p className="text-muted-foreground">{locale === 'ar' ? 'سجّل الدخول لعرض محفظتك' : 'Sign in to view your wallet'}</p>
-          <Link href="/auth/login" className="btn-primary-lg">
-            {locale === 'ar' ? 'تسجيل الدخول' : 'Sign In'}
-          </Link>
-        </main>
-        <Footer />
-      </div>
+      <StorePageShell mainClassName="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <Wallet className="w-16 h-16 text-muted-foreground/30" />
+        <p className="text-muted-foreground">{locale === 'ar' ? 'سجّل الدخول لعرض محفظتك' : 'Sign in to view your wallet'}</p>
+        <Link href="/auth/login" className="btn-primary-lg">
+          {locale === 'ar' ? 'تسجيل الدخول' : 'Sign In'}
+        </Link>
+      </StorePageShell>
     );
   }
 
   const balance = data?.wallet?.balance ?? 0;
   const transactions = data?.transactions ?? [];
   const topupRequests = data?.topupRequests ?? [];
-  const walletEnabled = data?.walletEnabled ?? false;
   const methods = methodsData?.paymentMethods ?? [];
   const selectedMethod = methods.find(m => m.id === selectedMethodId);
 
@@ -123,15 +124,23 @@ export default function WalletPage() {
   };
 
   return (
-    <div className="min-h-screen">
-      <Navbar />
-      <main className="container mx-auto px-4 py-10 pb-16 animate-fade-in">
+    <StorePageShell mainClassName="pb-16">
         <h1 className="page-header mb-8 flex items-center gap-3">
           <Wallet className="w-7 h-7 text-primary" />
           {locale === 'ar' ? 'المحفظة' : 'Wallet'}
         </h1>
 
-        {!walletEnabled && (
+        {isError && (
+          <div className="card-premium p-4 mb-6 border-destructive/30 bg-destructive/5 text-destructive text-sm">
+            <p className="font-medium">{locale === 'ar' ? 'تعذّر تحميل بيانات المحفظة' : 'Could not load wallet data'}</p>
+            <p className="text-xs mt-1 opacity-80">{(error as Error)?.message}</p>
+            <button type="button" onClick={() => refetch()} className="mt-3 text-sm font-semibold underline">
+              {locale === 'ar' ? 'إعادة المحاولة' : 'Retry'}
+            </button>
+          </div>
+        )}
+
+        {!settingsLoading && !walletEnabled && (
           <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 mb-6 text-amber-700 dark:text-amber-400 text-sm font-medium">
             {locale === 'ar' ? 'المحفظة معطّلة حالياً من قبل الإدارة' : 'Wallet is currently disabled by admin'}
           </div>
@@ -305,18 +314,18 @@ export default function WalletPage() {
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {transactions.map((tx: any) => {
-                const amt = tx.wallet_transactions?.amount ?? 0;
+              {transactions.map((tx: { id: string; amount: number; description?: string | null; createdAt: string }) => {
+                const amt = tx.amount ?? 0;
                 const isPositive = amt > 0;
                 return (
-                  <div key={tx.wallet_transactions?.id} className="flex items-center justify-between p-4">
+                  <div key={tx.id} className="flex items-center justify-between p-4">
                     <div className="flex items-center gap-3">
                       <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center', isPositive ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20')}>
                         {isPositive ? <TrendingUp className="w-4 h-4 text-green-600" /> : <TrendingDown className="w-4 h-4 text-red-600" />}
                       </div>
                       <div>
-                        <p className="text-sm font-medium">{tx.wallet_transactions?.description || (isPositive ? (locale === 'ar' ? 'شحن' : 'Top-up') : (locale === 'ar' ? 'شراء' : 'Purchase'))}</p>
-                        <p className="text-xs text-muted-foreground">{formatDate(tx.wallet_transactions?.createdAt, locale)}</p>
+                        <p className="text-sm font-medium">{tx.description || (isPositive ? (locale === 'ar' ? 'شحن' : 'Top-up') : (locale === 'ar' ? 'شراء' : 'Purchase'))}</p>
+                        <p className="text-xs text-muted-foreground">{formatDate(tx.createdAt, locale)}</p>
                       </div>
                     </div>
                     <span className={cn('font-bold', isPositive ? 'text-green-600' : 'text-red-600')}>
@@ -328,8 +337,6 @@ export default function WalletPage() {
             </div>
           )}
         </div>
-      </main>
-      <Footer />
-    </div>
+    </StorePageShell>
   );
 }
