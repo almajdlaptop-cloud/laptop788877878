@@ -20,21 +20,15 @@ export default function ProfilePage() {
 
   const { data } = useQuery({
     queryKey: ['profile'],
-    queryFn: () => api.get<{ user: any }>('/auth/me'),
+    queryFn: () => api.get<{ user: { name?: string; phone?: string; address?: string } }>('/auth/me'),
     enabled: isAuthenticated,
-    onSuccess: (d: any) => {
-      setName(d.user.name || '');
-      setPhone(d.user.phone || '');
-      setAddress(d.user.address || '');
-    },
-  } as any);
+  });
 
   useEffect(() => {
-    if (data) {
-      const u = (data as any).user;
-      setName(u.name || '');
-      setPhone(u.phone || '');
-      setAddress(u.address || '');
+    if (data?.user) {
+      setName(data.user.name || '');
+      setPhone(data.user.phone || '');
+      setAddress(data.user.address || '');
     }
   }, [data]);
 

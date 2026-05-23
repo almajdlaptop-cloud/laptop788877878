@@ -7,7 +7,7 @@ import SiteBrand from './SiteBrand';
 
 export default function Footer() {
   const { locale } = useLocale();
-  const { siteName } = useSiteSettings();
+  const { siteName, walletEnabled } = useSiteSettings();
   const t = useMessages(locale, 'footer');
   const nt = useMessages(locale, 'nav');
 
@@ -63,7 +63,7 @@ export default function Footer() {
               {[
                 { href: '/profile', label: locale === 'ar' ? 'الملف الشخصي' : 'Profile' },
                 { href: '/orders', label: locale === 'ar' ? 'طلباتي' : 'My Orders' },
-                { href: '/wallet', label: locale === 'ar' ? 'المحفظة' : 'Wallet' },
+                ...(walletEnabled ? [{ href: '/wallet', label: locale === 'ar' ? 'المحفظة' : 'Wallet' }] : []),
                 { href: '/wishlist', label: locale === 'ar' ? 'المفضلة' : 'Wishlist' },
               ].map((link) => (
                 <li key={link.href}>

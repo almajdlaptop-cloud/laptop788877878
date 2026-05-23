@@ -1,7 +1,5 @@
-'use client';
-
-import ProductCard from '@/components/products/ProductCard';
-import type { Product } from '@/types';
+import ProductCard from '../products/ProductCard';
+import type { Product } from '../../types';
 
 export default function SpecialOffers({ products }: { products: Product[] }) {
   return (

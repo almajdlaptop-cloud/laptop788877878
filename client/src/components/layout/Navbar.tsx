@@ -10,6 +10,7 @@ import {
 import { useCartStore } from '../../lib/store';
 import SiteBrand from './SiteBrand';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { useLocale } from '../../context/LocaleContext';
 import { useMessages } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
@@ -18,6 +19,7 @@ export default function Navbar() {
   const { locale, setLocale, isRTL } = useLocale();
   const t = useMessages(locale, 'nav');
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { walletEnabled } = useSiteSettings();
   const { theme, setTheme } = useTheme();
   const [location, navigate] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -126,7 +128,7 @@ export default function Navbar() {
                           {[
                             { href: '/profile', icon: User, label: t('profile') },
                             { href: '/orders', icon: Package, label: t('orders') },
-                            { href: '/wallet', icon: Wallet, label: t('wallet') },
+                            ...(walletEnabled ? [{ href: '/wallet', icon: Wallet, label: t('wallet') }] : []),
                           ].map(({ href, icon: Icon, label }) => (
                             <Link key={href} href={href} onClick={() => setUserMenuOpen(false)}
                               className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-accent text-sm transition-colors">

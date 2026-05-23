@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams, useLocation } from 'wouter';
+import { useParams, useLocation, Link } from 'wouter';
 import { motion } from 'framer-motion';
 import { ShoppingCart, Heart, Star, ArrowLeft, Minus, Plus, Share2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -97,7 +97,21 @@ export default function ProductDetailPage() {
     </div>
   );
 
-  if (!product) return <div className="min-h-screen flex items-center justify-center"><p>Product not found</p></div>;
+  if (!product) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main className="flex-1 container mx-auto px-4 pt-24 pb-16 flex items-center justify-center">
+          <div className="card-premium p-12 text-center max-w-md space-y-4">
+            <p className="text-5xl font-black text-primary/20">404</p>
+            <h2 className="text-xl font-bold">{locale === 'ar' ? 'المنتج غير موجود' : 'Product not found'}</h2>
+            <Link href="/products" className="btn-primary-lg inline-flex">{locale === 'ar' ? 'العودة للمنتجات' : 'Back to products'}</Link>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   const name = locale === 'ar' ? product.nameAr : product.nameEn;
   const description = locale === 'ar' ? product.descriptionAr : product.descriptionEn;

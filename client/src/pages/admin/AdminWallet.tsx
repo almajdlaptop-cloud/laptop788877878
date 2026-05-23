@@ -56,7 +56,7 @@ export default function AdminWallet() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="table-premium">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-muted-foreground text-xs">
                     <th className="text-start p-4 font-semibold">{locale === 'ar' ? 'المستخدم' : 'User'}</th>

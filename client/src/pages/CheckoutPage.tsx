@@ -4,8 +4,9 @@ import { useLocation, Link } from 'wouter';
 import { motion } from 'framer-motion';
 import { CheckCircle, Wallet, Banknote, Tag, Loader2, ShoppingBag, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Navbar from '../components/layout/Navbar';
-import Footer from '../components/layout/Footer';
+import StorePageShell from '../components/shared/StorePageShell';
+import EmptyState from '../components/shared/EmptyState';
+import PageHeader from '../components/shared/PageHeader';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
@@ -95,10 +96,8 @@ export default function CheckoutPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen">
-        <Navbar />
-        <main className="container mx-auto px-4 py-20 min-h-screen flex items-center justify-center">
-          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center max-w-md space-y-6">
+      <StorePageShell mainClassName="flex items-center justify-center min-h-[60vh]">
+          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center max-w-md space-y-6 card-premium p-10">
             <div className="w-24 h-24 bg-green-100 dark:bg-green-900/20 rounded-full flex items-center justify-center mx-auto">
               <CheckCircle className="w-12 h-12 text-green-600" />
             </div>
@@ -110,47 +109,46 @@ export default function CheckoutPage() {
             <p className="text-sm text-muted-foreground">
               {locale === 'ar' ? 'سيتم التواصل معك قريباً لتأكيد التوصيل' : 'We will contact you soon to confirm delivery'}
             </p>
-            <div className="flex gap-3 justify-center">
-              <button onClick={() => navigate('/orders')} className="bg-primary text-primary-foreground px-6 py-3 rounded-xl font-semibold hover:bg-primary/90 transition-colors">
+            <div className="flex gap-3 justify-center flex-wrap">
+              <button type="button" onClick={() => navigate('/orders')} className="btn-primary-lg">
                 {locale === 'ar' ? 'طلباتي' : 'My Orders'}
               </button>
-              <button onClick={() => navigate('/')} className="border border-border text-foreground px-6 py-3 rounded-xl font-semibold hover:bg-accent transition-colors">
+              <button type="button" onClick={() => navigate('/')} className="px-6 py-3 border border-border rounded-xl font-semibold hover:bg-accent transition-colors">
                 {locale === 'ar' ? 'الرئيسية' : 'Home'}
               </button>
             </div>
           </motion.div>
-        </main>
-        <Footer />
-      </div>
+      </StorePageShell>
     );
   }
 
   if (items.length === 0) {
     return (
-      <div className="min-h-screen">
-        <Navbar />
-        <main className="container mx-auto px-4 py-20 flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-          <ShoppingBag className="w-16 h-16 text-muted-foreground/40" />
-          <h2 className="text-xl font-bold">{locale === 'ar' ? 'السلة فارغة' : 'Cart is empty'}</h2>
-          <Link href="/products" className="px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:bg-primary/90 transition-all">
-            {locale === 'ar' ? 'تسوق الآن' : 'Shop Now'}
-          </Link>
-        </main>
-        <Footer />
-      </div>
+      <StorePageShell mainClassName="flex items-center justify-center min-h-[60vh]">
+        <EmptyState
+          icon={ShoppingBag}
+          title={locale === 'ar' ? 'السلة فارغة' : 'Cart is empty'}
+          action={
+            <Link href="/products" className="btn-primary-lg">
+              {locale === 'ar' ? 'تسوق الآن' : 'Shop Now'}
+            </Link>
+          }
+        />
+      </StorePageShell>
     );
   }
 
   return (
-    <div className="min-h-screen">
-      <Navbar />
-      <main className="container mx-auto px-4 py-10">
-        <div className="flex items-center gap-3 mb-6">
-          <button onClick={() => navigate('/cart')} className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className={`w-4 h-4 ${isRTL ? 'rotate-180' : ''}`} />
-          </button>
-          <h1 className="page-header">{locale === 'ar' ? 'تأكيد الطلب' : 'Checkout'}</h1>
-        </div>
+    <StorePageShell>
+        <PageHeader
+          title={locale === 'ar' ? 'تأكيد الطلب' : 'Checkout'}
+          action={
+            <button type="button" onClick={() => navigate('/cart')} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-2 rounded-xl border border-border">
+              <ArrowLeft className={`w-4 h-4 ${isRTL ? 'rotate-180' : ''}`} />
+              {locale === 'ar' ? 'السلة' : 'Cart'}
+            </button>
+          }
+        />
 
         <div className="grid lg:grid-cols-3 gap-8">
           <form onSubmit={handleSubmit} className="lg:col-span-2 space-y-6">
@@ -186,7 +184,7 @@ export default function CheckoutPage() {
                 <label className="text-sm font-medium">{locale === 'ar' ? 'تفاصيل إضافية' : 'Additional Details'}</label>
                 <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
                   placeholder={locale === 'ar' ? 'أي تعليمات أو ملاحظات إضافية...' : 'Any additional notes or instructions...'}
-                  className="w-full px-4 py-3 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none" />
+                  className="input-premium resize-none" />
               </div>
             </div>
 
@@ -194,7 +192,7 @@ export default function CheckoutPage() {
               <h2 className="font-bold text-foreground flex items-center gap-2"><Tag className="w-4 h-4 text-primary" />{locale === 'ar' ? 'كوبون الخصم' : 'Discount Coupon'}</h2>
               <input value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())}
                 placeholder={locale === 'ar' ? 'أدخل كوبون الخصم' : 'Enter coupon code'}
-                className="w-full px-4 py-3 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 tracking-widest" />
+                className="input-premium tracking-widest" />
             </div>
 
             <div className="card-premium p-6 space-y-4">
@@ -244,7 +242,7 @@ export default function CheckoutPage() {
                   </button>
                 )}
 
-                {useWallet && walletAllowed && walletBalance < cartTotal && (
+                {useWallet && walletPayAvailable && walletBalance < cartTotal && (
                   <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3 text-sm text-red-600 dark:text-red-400">
                     ⚠️ {locale === 'ar'
                       ? `لا يوجد رصيد كافٍ. تحتاج ${formatPrice(cartTotal)} والرصيد الحالي ${formatPrice(walletBalance)}`
@@ -254,8 +252,8 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            <button type="submit" disabled={mutation.isPending || (useWallet && walletAllowed && walletBalance < cartTotal)}
-              className="w-full py-4 bg-primary text-primary-foreground rounded-2xl font-bold text-lg hover:bg-primary/90 active:scale-95 transition-all shadow-xl shadow-primary/20 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-3">
+            <button type="submit" disabled={mutation.isPending || (useWallet && walletPayAvailable && walletBalance < cartTotal)}
+              className="w-full btn-primary-lg text-lg py-4 disabled:opacity-60 disabled:cursor-not-allowed">
               {mutation.isPending ? (
                 <><Loader2 className="w-5 h-5 animate-spin" />{locale === 'ar' ? 'جاري تأكيد الطلب...' : 'Placing order...'}</>
               ) : (
@@ -296,8 +294,6 @@ export default function CheckoutPage() {
             </div>
           </div>
         </div>
-      </main>
-      <Footer />
-    </div>
+    </StorePageShell>
   );
 }

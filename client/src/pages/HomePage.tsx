@@ -50,7 +50,7 @@ export default function HomePage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {data.categories.map((cat, i) => (
               <motion.div key={cat.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                <Link href={`/products?category=${cat.slug}`} className="flex flex-col items-center gap-3 p-4 bg-card border border-border rounded-2xl hover:border-primary/30 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group">
+                <Link href={`/products?category=${cat.slug}`} className="flex flex-col items-center gap-3 p-4 card-premium hover:border-primary/30 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group">
                   <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden">
                     {cat.image ? (
                       <img src={cat.image} alt={locale === 'ar' ? cat.nameAr : cat.nameEn} className="object-cover w-full h-full" />
